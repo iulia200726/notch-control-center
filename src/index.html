@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notch</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <aside id="notch" class="notch" aria-label="Bottom-left control center">
+      <div class="header">
+        <div class="clock-group">
+          <div id="clock" class="clock">--:--</div>
+          <div id="date" class="date"></div>
+        </div>
+        <button id="btn-pin" type="button" class="pill">Pin: Off</button>
+      </div>
+
+      <section class="media-card">
+        <div class="media-row">
+          <div id="artwork" class="artwork" aria-hidden="true">♪</div>
+          <div class="meta">
+            <div id="track-title" class="track-title">Nothing playing</div>
+            <div id="track-artist" class="track-artist">Connect OS media bridge</div>
+          </div>
+          <span class="source-badge">Media</span>
+        </div>
+
+        <div class="progress-wrap">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div class="controls">
+          <button id="btn-prev" type="button" class="icon-btn" aria-label="Previous">⏮</button>
+          <button id="btn-play" type="button" class="play-btn" aria-label="Play or Pause">▶</button>
+          <button id="btn-next" type="button" class="icon-btn" aria-label="Next">⏭</button>
+        </div>
+      </section>
+
+      <section class="note-card">
+        <div class="note-header">
+          <div class="label">Next Up</div>
+          <div id="next-countdown" class="countdown">fără alarme</div>
+        </div>
+
+        <form id="reminder-form" class="reminder-form">
+          <input
+            id="quick-note"
+            class="note"
+            type="text"
+            placeholder="Ex: seminar 19:00, maine 09:30 predare..."
+            autocomplete="off"
+          />
+          <button type="submit" class="add-btn">Adaugă</button>
+        </form>
+
+        <form id="ics-form" class="ics-form">
+          <input
+            id="ics-color"
+            class="ics-color"
+            type="color"
+            value="#60a5fa"
+            title="Culoare calendar"
+          />
+          <input
+            id="ics-name"
+            class="note ics-name"
+            type="text"
+            placeholder="Nume (ex: Facultate)"
+            autocomplete="off"
+          />
+          <input
+            id="ics-url"
+            class="note"
+            type="url"
+            placeholder="Link iCloud .ics (webcal:// sau https://)"
+            autocomplete="off"
+          />
+          <button type="submit" class="add-btn">+ Cal</button>
+          <button id="btn-sync-all" type="button" class="add-btn">Sync</button>
+        </form>
+
+        <div id="calendar-list" class="calendar-list"></div>
+
+        <div id="reminder-alert" class="reminder-alert hidden">
+          <span id="alert-text"></span>
+          <div class="alert-actions">
+            <button id="btn-snooze-5" type="button">+5m</button>
+            <button id="btn-snooze-15" type="button">+15m</button>
+            <button id="btn-done-alert" type="button">Gata</button>
+          </div>
+        </div>
+
+        <ul id="reminder-list" class="reminder-list"></ul>
+      </section>
+    </aside>
+
+    <script src="./main.js"></script>
+  </body>
+</html>
