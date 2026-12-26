@@ -1,6 +1,10 @@
 const notch = document.getElementById("notch");
 const clockEl = document.getElementById("clock");
 const dateEl = document.getElementById("date");
+const launchForm = document.getElementById("launch-form");
+const launchLabelInput = document.getElementById("launch-label");
+const launchTargetInput = document.getElementById("launch-target");
+const customLaunchListEl = document.getElementById("custom-launch-list");
 const reminderForm = document.getElementById("reminder-form");
 const noteInput = document.getElementById("quick-note");
 const icsForm = document.getElementById("ics-form");
@@ -16,6 +20,13 @@ const alertText = document.getElementById("alert-text");
 const snooze5Btn = document.getElementById("btn-snooze-5");
 const snooze15Btn = document.getElementById("btn-snooze-15");
 const doneAlertBtn = document.getElementById("btn-done-alert");
+const clipboardListEl = document.getElementById("clipboard-list");
+const clearClipBtn = document.getElementById("btn-clear-clip");
+const refreshSysBtn = document.getElementById("btn-refresh-sys");
+const sysNetEl = document.getElementById("sys-net");
+const sysIpEl = document.getElementById("sys-ip");
+const sysBatEl = document.getElementById("sys-bat");
+const sysDiskEl = document.getElementById("sys-disk");
 const pinBtn = document.getElementById("btn-pin");
 const playBtn = document.getElementById("btn-play");
 const prevBtn = document.getElementById("btn-prev");
@@ -33,6 +44,8 @@ const STORAGE_KEY = "notch_reminders_v1";
 const CALENDARS_KEY = "notch_icloud_calendars_v1";
 const LEGACY_ICS_URL_KEY = "notch_icloud_ics_url_v1";
 const DISMISSED_ICS_KEY = "notch_dismissed_ics_v1";
+const CLIPBOARD_KEY = "notch_clipboard_v1";
+const LAUNCH_KEY = "notch_quick_launches_v1";
 
 const CAL_COLORS = ["#60a5fa", "#34d399", "#f472b6", "#fbbf24", "#a78bfa", "#fb7185"];
 
@@ -43,12 +56,90 @@ let closeTimer = null;
 let taskbarTimer = null;
 let isPlaying = false;
 let activeAlertId = null;
+let copiedFlashId = null;
 let lastHeight = 0;
 
 let reminders = loadReminders();
 let calendars = loadCalendars();
 let calendarEvents = [];
 let dismissedIcsIds = loadDismissedIcs();
+let clipboardHistory = loadClipboardHistory();
+let customLaunches = loadCustomLaunches();
+
+async function openTarget(target) {
+  if (!invoke || !target) return;
+  try {
+    await invoke("open_target", { target });
+  } catch (err) {
+    console.warn("Launch failed:", err);
+  }
+}
+
+document.querySelectorAll(".launch-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    openTarget(btn.dataset.target || "");
+  });
+});
+
+function loadCustomLaunches() {
+  try {
+    const raw = localStorage.getItem(LAUNCH_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCustomLaunches() {
+  localStorage.setItem(LAUNCH_KEY, JSON.stringify(customLaunches));
+}
+
+function renderCustomLaunches() {
+  customLaunchListEl.innerHTML = "";
+  for (const item of customLaunches) {
+    const chip = document.createElement("div");
+    chip.className = "launch-chip";
+
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.textContent = item.label;
+    openBtn.title = item.target;
+    openBtn.addEventListener("click", () => openTarget(item.target));
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "launch-del";
+    delBtn.textContent = "×";
+    delBtn.title = "Șterge shortcut";
+    delBtn.addEventListener("click", () => {
+      customLaunches = customLaunches.filter((x) => x.id !== item.id);
+      saveCustomLaunches();
+      renderCustomLaunches();
+      requestAnimationFrame(syncWindowHeight);
+    });
+
+    chip.append(openBtn, delBtn);
+    customLaunchListEl.appendChild(chip);
+  }
+  requestAnimationFrame(syncWindowHeight);
+}
+
+launchForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const target = launchTargetInput.value.trim();
+  if (!target) return;
+  const label = launchLabelInput.value.trim() || target.replace(/^https?:\/\//i, "").slice(0, 14);
+  customLaunches.push({
+    id: `launch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    label,
+    target,
+  });
+  saveCustomLaunches();
+  launchLabelInput.value = "";
+  launchTargetInput.value = "";
+  renderCustomLaunches();
+});
 
 function loadReminders() {
   try {
@@ -105,6 +196,97 @@ function loadDismissedIcs() {
 function saveDismissedIcs() {
   localStorage.setItem(DISMISSED_ICS_KEY, JSON.stringify([...dismissedIcsIds]));
 }
+
+function loadClipboardHistory() {
+  try {
+    const raw = localStorage.getItem(CLIPBOARD_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveClipboardHistory() {
+  localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(clipboardHistory.slice(0, 6)));
+}
+
+function pushClipboardItem(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  clipboardHistory = [
+    { id: `${Date.now()}`, text: clean },
+    ...clipboardHistory.filter((item) => item.text !== clean),
+  ].slice(0, 6);
+  saveClipboardHistory();
+  renderClipboard();
+}
+
+function renderClipboard() {
+  clipboardListEl.innerHTML = "";
+  for (const item of clipboardHistory) {
+    const li = document.createElement("li");
+    li.className = "clip-item";
+    li.title = "Click pentru a copia din nou";
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "clip-text";
+    textSpan.textContent = item.text;
+
+    const badge = document.createElement("span");
+    badge.className = "clip-badge";
+    badge.textContent = copiedFlashId === item.id ? "Copied" : "Copy";
+
+    li.append(textSpan, badge);
+    li.addEventListener("click", async () => {
+      try {
+        if (invoke) {
+          await invoke("set_clipboard_text", { text: item.text });
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(item.text);
+        }
+        copiedFlashId = item.id;
+        renderClipboard();
+        setTimeout(() => {
+          if (copiedFlashId === item.id) {
+            copiedFlashId = null;
+            renderClipboard();
+          }
+        }, 900);
+      } catch (_) {}
+    });
+
+    clipboardListEl.appendChild(li);
+  }
+  requestAnimationFrame(syncWindowHeight);
+}
+
+clearClipBtn.addEventListener("click", () => {
+  clipboardHistory = [];
+  saveClipboardHistory();
+  renderClipboard();
+});
+
+async function refreshSystemGlance() {
+  if (!invoke) return;
+  try {
+    const info = await invoke("get_system_glance");
+    sysNetEl.textContent = info.online ? "Online" : "Offline";
+    sysIpEl.textContent = info.localIp || "--";
+    if (typeof info.batteryPct === "number") {
+      sysBatEl.textContent = `${info.batteryPct}%${info.charging ? " ⚡" : ""}`;
+    } else {
+      sysBatEl.textContent = info.charging ? "AC Power" : "N/A";
+    }
+    if (typeof info.diskFreeGb === "number" && typeof info.diskTotalGb === "number") {
+      sysDiskEl.textContent = `${info.diskFreeGb} / ${info.diskTotalGb} GB`;
+    } else {
+      sysDiskEl.textContent = "--";
+    }
+  } catch (_) {}
+}
+
+refreshSysBtn.addEventListener("click", refreshSystemGlance);
 
 function parseIcsDate(raw) {
   if (!raw) return null;
@@ -545,6 +727,7 @@ async function syncState() {
     await setClickThrough(false);
     notch.classList.add("open");
     syncWindowHeight();
+    refreshSystemGlance();
   } else {
     closeTimer = setTimeout(async () => {
       if (pinned || hoverInsideNotch || hoverInTaskbar || Boolean(activeAlertId)) {
@@ -554,7 +737,9 @@ async function syncState() {
         document.activeElement === noteInput ||
         document.activeElement === icsInput ||
         document.activeElement === icsNameInput ||
-        document.activeElement === icsColorInput
+        document.activeElement === icsColorInput ||
+        document.activeElement === launchLabelInput ||
+        document.activeElement === launchTargetInput
       ) {
         document.activeElement.blur();
       }
@@ -590,6 +775,8 @@ document.addEventListener("keydown", (e) => {
     icsInput.blur();
     icsNameInput.blur();
     icsColorInput?.blur();
+    launchLabelInput.blur();
+    launchTargetInput.blur();
     syncState();
   }
 });
@@ -613,6 +800,10 @@ if (listen) {
         syncState();
       }, 260);
     }
+  });
+
+  listen("clipboard-update", (event) => {
+    pushClipboardItem(event.payload);
   });
 
   listen("media-update", (event) => {
@@ -653,12 +844,16 @@ function updateClock() {
   });
 }
 updateClock();
+renderCustomLaunches();
 renderCalendars();
 renderReminders();
+renderClipboard();
+refreshSystemGlance();
 checkDueReminders();
 syncAppleCalendars();
 setInterval(updateClock, 1000);
 setInterval(checkDueReminders, 5000);
+setInterval(refreshSystemGlance, 30000);
 setInterval(syncAppleCalendars, 15 * 60 * 1000);
 
 async function sendMediaAction(action) {

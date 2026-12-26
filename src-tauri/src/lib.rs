@@ -1,5 +1,7 @@
 use base64::Engine as _;
 use serde::Serialize;
+use std::net::UdpSocket;
+use std::process::Command;
 use std::thread;
 use std::time::Duration;
 use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize};
@@ -12,6 +14,17 @@ struct MediaPayload {
     source: String,
     is_playing: bool,
     thumbnail: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SystemGlancePayload {
+    online: bool,
+    local_ip: String,
+    battery_pct: Option<u8>,
+    charging: bool,
+    disk_free_gb: Option<f64>,
+    disk_total_gb: Option<f64>,
 }
 
 #[tauri::command]
@@ -80,7 +93,7 @@ fn resize_notch(app: tauri::AppHandle, height: u32) -> Result<(), String> {
     };
 
     let scale = window.scale_factor().unwrap_or(1.0);
-    let clamped_logical = height.clamp(286, 950) as f64;
+    let clamped_logical = height.clamp(286, 1150) as f64;
     let target_h = (clamped_logical * scale).round() as u32;
 
     let current_size = window.outer_size().map_err(|e| e.to_string())?;
@@ -106,6 +119,54 @@ fn resize_notch(app: tauri::AppHandle, height: u32) -> Result<(), String> {
 
     raise_above_taskbar(&window);
     Ok(())
+}
+
+#[tauri::command]
+fn open_target(target: String) -> Result<(), String> {
+    let clean = target.trim();
+    if clean.is_empty() {
+        return Err("Target gol".into());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if clean.eq_ignore_ascii_case("terminal") {
+            Command::new("wt.exe")
+                .spawn()
+                .or_else(|_| Command::new("cmd.exe").args(["/c", "start", "cmd.exe"]).spawn())
+                .map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+
+        if clean.eq_ignore_ascii_case("vscode") {
+            Command::new("code")
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+
+        if clean.eq_ignore_ascii_case("downloads") {
+            let user_profile = std::env::var("USERPROFILE").map_err(|e| e.to_string())?;
+            let dl_path = format!("{user_profile}\\Downloads");
+            Command::new("explorer.exe")
+                .arg(dl_path)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+
+        Command::new("cmd.exe")
+            .args(["/c", "start", "", clean])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = clean;
+        Err("Disponibil doar pe Windows".into())
+    }
 }
 
 #[tauri::command]
@@ -135,6 +196,228 @@ fn fetch_ics(url: String) -> Result<String, String> {
     }
 
     resp.text().map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn read_clipboard_text_win32() -> Option<String> {
+    use std::ffi::c_void;
+
+    type HWND = *mut c_void;
+    type HANDLE = *mut c_void;
+    type HGLOBAL = *mut c_void;
+    const CF_UNICODETEXT: u32 = 13;
+
+    unsafe extern "system" {
+        fn OpenClipboard(hWndNewOwner: HWND) -> i32;
+        fn CloseClipboard() -> i32;
+        fn GetClipboardData(uFormat: u32) -> HANDLE;
+        fn GlobalLock(hMem: HANDLE) -> *mut c_void;
+        fn GlobalUnlock(hMem: HGLOBAL) -> i32;
+    }
+
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let handle = GetClipboardData(CF_UNICODETEXT);
+        if handle.is_null() {
+            CloseClipboard();
+            return None;
+        }
+        let ptr = GlobalLock(handle) as *const u16;
+        if ptr.is_null() {
+            CloseClipboard();
+            return None;
+        }
+
+        let mut len = 0_usize;
+        while *ptr.add(len) != 0 {
+            len += 1;
+            if len > 200_000 {
+                break;
+            }
+        }
+        let slice = std::slice::from_raw_parts(ptr, len);
+        let text = String::from_utf16_lossy(slice);
+        GlobalUnlock(handle);
+        CloseClipboard();
+
+        let trimmed = text.trim().to_string();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn write_clipboard_text_win32(text: &str) -> Result<(), String> {
+    use std::ffi::c_void;
+
+    type HWND = *mut c_void;
+    type HANDLE = *mut c_void;
+    type HGLOBAL = *mut c_void;
+    const CF_UNICODETEXT: u32 = 13;
+    const GMEM_MOVEABLE: u32 = 0x0002;
+
+    unsafe extern "system" {
+        fn OpenClipboard(hWndNewOwner: HWND) -> i32;
+        fn CloseClipboard() -> i32;
+        fn EmptyClipboard() -> i32;
+        fn SetClipboardData(uFormat: u32, hMem: HANDLE) -> HANDLE;
+        fn GlobalAlloc(uFlags: u32, dwBytes: usize) -> HGLOBAL;
+        fn GlobalLock(hMem: HANDLE) -> *mut c_void;
+        fn GlobalUnlock(hMem: HGLOBAL) -> i32;
+        fn GlobalFree(hMem: HGLOBAL) -> HGLOBAL;
+    }
+
+    let mut utf16: Vec<u16> = text.encode_utf16().collect();
+    utf16.push(0);
+    let byte_len = utf16.len() * std::mem::size_of::<u16>();
+
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err("Cannot open clipboard".into());
+        }
+        EmptyClipboard();
+        let hmem = GlobalAlloc(GMEM_MOVEABLE, byte_len);
+        if hmem.is_null() {
+            CloseClipboard();
+            return Err("GlobalAlloc failed".into());
+        }
+        let dst = GlobalLock(hmem) as *mut u16;
+        if dst.is_null() {
+            GlobalFree(hmem);
+            CloseClipboard();
+            return Err("GlobalLock failed".into());
+        }
+        std::ptr::copy_nonoverlapping(utf16.as_ptr(), dst, utf16.len());
+        GlobalUnlock(hmem);
+
+        if SetClipboardData(CF_UNICODETEXT, hmem).is_null() {
+            GlobalFree(hmem);
+            CloseClipboard();
+            return Err("SetClipboardData failed".into());
+        }
+        CloseClipboard();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_clipboard_text(text: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        write_clipboard_text_win32(&text)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = text;
+        Ok(())
+    }
+}
+
+fn detect_local_ip() -> (bool, String) {
+    if let Ok(socket) = UdpSocket::bind("0.0.0.0:0") {
+        if socket.connect("1.1.1.1:80").is_ok() {
+            if let Ok(addr) = socket.local_addr() {
+                return (true, addr.ip().to_string());
+            }
+        }
+    }
+    (false, "Offline".into())
+}
+
+#[cfg(target_os = "windows")]
+fn read_power_and_disk() -> (Option<u8>, bool, Option<f64>, Option<f64>) {
+    #[repr(C)]
+    struct SYSTEM_POWER_STATUS {
+        ac_line_status: u8,
+        battery_flag: u8,
+        battery_life_percent: u8,
+        system_status_flag: u8,
+        battery_life_time: u32,
+        battery_full_life_time: u32,
+    }
+
+    unsafe extern "system" {
+        fn GetSystemPowerStatus(lpSystemPowerStatus: *mut SYSTEM_POWER_STATUS) -> i32;
+        fn GetDiskFreeSpaceExW(
+            lpDirectoryName: *const u16,
+            lpFreeBytesAvailableToCaller: *mut u64,
+            lpTotalNumberOfBytes: *mut u64,
+            lpTotalNumberOfFreeBytes: *mut u64,
+        ) -> i32;
+    }
+
+    let mut power = SYSTEM_POWER_STATUS {
+        ac_line_status: 0,
+        battery_flag: 0,
+        battery_life_percent: 255,
+        system_status_flag: 0,
+        battery_life_time: 0,
+        battery_full_life_time: 0,
+    };
+
+    let (battery_pct, charging) = unsafe {
+        if GetSystemPowerStatus(&mut power) != 0 {
+            let pct = if power.battery_life_percent <= 100 {
+                Some(power.battery_life_percent)
+            } else {
+                None
+            };
+            let is_charging = power.ac_line_status == 1 || (power.battery_flag & 8) != 0;
+            (pct, is_charging)
+        } else {
+            (None, false)
+        }
+    };
+
+    let path: Vec<u16> = "C:\\\0".encode_utf16().collect();
+    let mut free_bytes = 0_u64;
+    let mut total_bytes = 0_u64;
+    let mut total_free = 0_u64;
+
+    let (disk_free_gb, disk_total_gb) = unsafe {
+        if GetDiskFreeSpaceExW(
+            path.as_ptr(),
+            &mut free_bytes,
+            &mut total_bytes,
+            &mut total_free,
+        ) != 0
+            && total_bytes > 0
+        {
+            let gb = 1024.0 * 1024.0 * 1024.0;
+            (
+                Some((free_bytes as f64 / gb * 10.0).round() / 10.0),
+                Some((total_bytes as f64 / gb * 10.0).round() / 10.0),
+            )
+        } else {
+            (None, None)
+        }
+    };
+
+    (battery_pct, charging, disk_free_gb, disk_total_gb)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn read_power_and_disk() -> (Option<u8>, bool, Option<f64>, Option<f64>) {
+    (None, false, None, None)
+}
+
+#[tauri::command]
+fn get_system_glance() -> SystemGlancePayload {
+    let (online, local_ip) = detect_local_ip();
+    let (battery_pct, charging, disk_free_gb, disk_total_gb) = read_power_and_disk();
+    SystemGlancePayload {
+        online,
+        local_ip,
+        battery_pct,
+        charging,
+        disk_free_gb,
+        disk_total_gb,
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -375,6 +658,23 @@ pub fn run() {
                 }
             });
 
+            #[cfg(target_os = "windows")]
+            {
+                let clip_handle = app.handle().clone();
+                thread::spawn(move || {
+                    let mut last_text = String::new();
+                    loop {
+                        if let Some(text) = read_clipboard_text_win32() {
+                            if text != last_text {
+                                last_text = text.clone();
+                                let _ = clip_handle.emit("clipboard-update", text);
+                            }
+                        }
+                        thread::sleep(Duration::from_millis(800));
+                    }
+                });
+            }
+
             let hover_handle = app.handle().clone();
             thread::spawn(move || {
                 let mut was_in_trigger = false;
@@ -409,8 +709,11 @@ pub fn run() {
             greet,
             set_click_through,
             resize_notch,
-            media_action,
-            fetch_ics
+            open_target,
+            fetch_ics,
+            set_clipboard_text,
+            get_system_glance,
+            media_action
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

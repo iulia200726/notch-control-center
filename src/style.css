@@ -76,13 +76,95 @@ body {
   color: #9aa2ad;
 }
 
-.media-card {
+.media-card,
+.note-card,
+.stack-card {
   background: #262a2e;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 16px;
-  padding: 12px 14px;
+  border-radius: 14px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
+  gap: 7px;
+}
+
+.launch-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.launch-btn {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #191c1f;
+  color: #eef2f6;
+  border-radius: 9px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.launch-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.launch-form {
+  display: flex;
+  gap: 6px;
+}
+
+.launch-label {
+  max-width: 105px;
+  flex-shrink: 0;
+}
+
+.custom-launch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.custom-launch-list:empty {
+  display: none;
+}
+
+.launch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: #191c1f;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cfd5dd;
+}
+
+.launch-chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 10px;
+  padding: 0;
+}
+
+.launch-chip .launch-del {
+  color: #9aa2ad;
+  margin-left: 2px;
+}
+
+.launch-chip .launch-del:hover {
+  color: #fff;
+}
+
+.media-card {
+  border-radius: 16px;
+  padding: 12px 14px;
   gap: 10px;
 }
 
@@ -205,17 +287,8 @@ body {
   transform: scale(0.94);
 }
 
-.note-card {
-  background: #262a2e;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 14px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.note-header {
+.note-header,
+.card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -231,6 +304,20 @@ body {
 .countdown {
   font-size: 11px;
   color: #cfd5dd;
+}
+
+.mini-btn {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: #cfd5dd;
+  border-radius: 7px;
+  padding: 2px 8px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .reminder-form,
@@ -378,14 +465,22 @@ body {
   cursor: pointer;
 }
 
-.reminder-list {
+.reminder-list,
+.clipboard-list {
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.reminder-item {
+.clipboard-list:empty::after {
+  content: "Empty";
+  font-size: 11px;
+  color: #8f97a3;
+}
+
+.reminder-item,
+.clip-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -395,6 +490,28 @@ body {
   background: #191c1f;
   border: 1px solid rgba(255, 255, 255, 0.06);
   font-size: 11px;
+}
+
+.clip-item {
+  cursor: pointer;
+}
+
+.clip-item:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.clip-text {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clip-badge {
+  font-size: 9px;
+  color: #9aa2ad;
+  flex-shrink: 0;
 }
 
 .reminder-item.due {
@@ -443,6 +560,38 @@ body {
 
 .reminder-del:hover {
   color: #fff;
+}
+
+.glance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.glance-item {
+  background: #191c1f;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.glance-k {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8f97a3;
+}
+
+.glance-v {
+  font-size: 11px;
+  font-weight: 600;
+  color: #eef2f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pill {

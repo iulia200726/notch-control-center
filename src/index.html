@@ -16,6 +16,7 @@
         <button id="btn-pin" type="button" class="pill">Pin: Off</button>
       </div>
 
+      <!-- Card 1: Media -->
       <section class="media-card">
         <div class="media-row">
           <div id="artwork" class="artwork" aria-hidden="true">♪</div>
@@ -37,10 +38,11 @@
         </div>
       </section>
 
+      <!-- Card 2: Next Up & Calendars -->
       <section class="note-card">
         <div class="note-header">
           <div class="label">Next Up</div>
-          <div id="next-countdown" class="countdown">fără alarme</div>
+          <div id="next-countdown" class="countdown">No alarms</div>
         </div>
 
         <form id="reminder-form" class="reminder-form">
@@ -48,10 +50,10 @@
             id="quick-note"
             class="note"
             type="text"
-            placeholder="Ex: seminar 19:00, maine 09:30 predare..."
+            placeholder="Reminder"
             autocomplete="off"
           />
-          <button type="submit" class="add-btn">Adaugă</button>
+          <button type="submit" class="add-btn">Add</button>
         </form>
 
         <form id="ics-form" class="ics-form">
@@ -66,17 +68,17 @@
             id="ics-name"
             class="note ics-name"
             type="text"
-            placeholder="Nume (ex: Facultate)"
+            placeholder="Name"
             autocomplete="off"
           />
           <input
             id="ics-url"
             class="note"
             type="url"
-            placeholder="Link iCloud .ics (webcal:// sau https://)"
+            placeholder="Link"
             autocomplete="off"
           />
-          <button type="submit" class="add-btn">+ Cal</button>
+          <button type="submit" class="add-btn">+</button>
           <button id="btn-sync-all" type="button" class="add-btn">Sync</button>
         </form>
 
@@ -87,11 +89,74 @@
           <div class="alert-actions">
             <button id="btn-snooze-5" type="button">+5m</button>
             <button id="btn-snooze-15" type="button">+15m</button>
-            <button id="btn-done-alert" type="button">Gata</button>
+            <button id="btn-done-alert" type="button">Done</button>
           </div>
         </div>
 
         <ul id="reminder-list" class="reminder-list"></ul>
+      </section>
+
+      <!-- Card 3: Clipboard History -->
+      <section class="stack-card">
+        <div class="card-head">
+          <div class="label">Clipboard</div>
+          <button id="btn-clear-clip" type="button" class="mini-btn">Clear</button>
+        </div>
+        <ul id="clipboard-list" class="clipboard-list"></ul>
+      </section>
+
+      <!-- Card 4: System & Network Glance -->
+      <section class="stack-card">
+        <div class="card-head">
+          <div class="label">System &amp; Network</div>
+          <button id="btn-refresh-sys" type="button" class="mini-btn">Refresh</button>
+        </div>
+        <div class="glance-grid">
+          <div class="glance-item">
+            <span class="glance-k">Network</span>
+            <span id="sys-net" class="glance-v">--</span>
+          </div>
+          <div class="glance-item">
+            <span class="glance-k">Local IP</span>
+            <span id="sys-ip" class="glance-v">--</span>
+          </div>
+          <div class="glance-item">
+            <span class="glance-k">Battery</span>
+            <span id="sys-bat" class="glance-v">--</span>
+          </div>
+          <div class="glance-item">
+            <span class="glance-k">Disk C:</span>
+            <span id="sys-disk" class="glance-v">--</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 5: Quick Launch Bar -->
+      <section class="stack-card launch-card">
+        <div class="launch-row">
+          <button type="button" class="launch-btn" data-target="terminal">Terminal</button>
+          <button type="button" class="launch-btn" data-target="vscode">VS Code</button>
+          <button type="button" class="launch-btn" data-target="downloads">Downloads</button>
+          <button type="button" class="launch-btn" data-target="https://github.com">GitHub</button>
+        </div>
+        <form id="launch-form" class="launch-form">
+          <input
+            id="launch-label"
+            class="note launch-label"
+            type="text"
+            placeholder="Label"
+            autocomplete="off"
+          />
+          <input
+            id="launch-target"
+            class="note"
+            type="text"
+            placeholder="URL"
+            autocomplete="off"
+          />
+          <button type="submit" class="add-btn">+</button>
+        </form>
+        <div id="custom-launch-list" class="custom-launch-list"></div>
       </section>
     </aside>
 
